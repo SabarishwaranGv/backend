@@ -1,0 +1,106 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Upgrade to Premium - Smart Matrimony</title>
+    <script src="https://checkout.razorpay.com/v1/checkout.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@300;400;600;800&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Poppins', sans-serif; background: #121212; display: flex; justify-content: center; align-items: center; height: 100vh; margin: 0; color: white; }
+        .card {
+            background: rgba(255,255,255,0.05); padding: 3.5rem; border-radius: 30px;
+            backdrop-filter: blur(15px); text-align: center; width: 420px;
+            border: 1px solid #ffd700; box-shadow: 0 0 30px rgba(255, 215, 0, 0.15);
+        }
+        .price { font-size: 3.5rem; font-weight: 800; color: #ffd700; margin: 1.5rem 0; }
+        .btn {
+            background: linear-gradient(45deg, #ffd700, #ffaa00); color: black; border: none;
+            padding: 18px; border-radius: 15px; font-weight: 800; cursor: pointer;
+            width: 100%; transition: 0.3s; font-size: 1rem;
+        }
+        .btn:hover { transform: translateY(-5px); box-shadow: 0 10px 20px rgba(255, 215, 0, 0.2); }
+        .back-link { display: block; margin-top: 20px; color: #aaa; text-decoration: none; font-size: 0.8rem; }
+    </style>
+</head>
+<body>
+<div class="card">
+    <h2 style="color: #ffd700; margin-bottom: 5px;">Premium Plan 👑</h2>
+    <p style="font-size: 0.9rem; opacity: 0.8;">Unlock all matches, high-quality photos, and professional biodatas.</p>
+    <div class="price">₹499</div>
+    <button class="btn" onclick="payNow()">ACTIVATE DESTINY PASS</button>
+    <a href="/dashboard" class="back-link">← Return to Dashboard</a>
+</div>
+
+<script>
+    const GATEWAY         = 'http://localhost:9090';
+    const PAYMENT_PATH    = GATEWAY + '/payment-service/api/payments';
+    const token           = sessionStorage.getItem('token');
+    const username        = sessionStorage.getItem('username');
+
+    if (!username || !token) {
+        window.location.href = '/login';
+    }
+
+    const authHeaders = { 
+        'Authorization': 'Bearer ' + token 
+    };
+
+    async function payNow() {
+        try {
+
+            const res = await fetch(
+                `${PAYMENT_PATH}/create-order?username=${encodeURIComponent(username)}&amount=499`,
+                { method: 'POST', headers: authHeaders }
+            );
+
+            if (!res.ok) throw new Error("Could not create order");
+            
+            const order = await res.json();
+
+            const options = {
+                key:         'rzp_test_SgXl90O4YnTcVG',
+                amount:      order.amount,
+                currency:    'INR',
+                name:        'Smart Matrimony',
+                description: 'Unlock Premium Matches',
+                order_id:    order.id,
+                handler:     function(response) { verifyPayment(response); },
+                prefill:     { email: username },
+                theme:       { color: '#ffd700' }
+            };
+
+            new Razorpay(options).open();
+
+        } catch (err) {
+            console.error(err);
+            alert('Payment Initialization Failed. Ensure Gateway and Payment Service are running.');
+        }
+    }
+
+    async function verifyPayment(razorpayResponse) {
+        try {
+        
+            const res = await fetch(`${PAYMENT_PATH}/verify`, {
+                method:  'POST',
+                headers: { 
+                    ...authHeaders, 
+                    'Content-Type': 'application/json' 
+                },
+                body:    JSON.stringify(razorpayResponse)
+            });
+
+            const status = await res.text();
+            if (status === 'SUCCESS') {
+                alert('Payment Verified! Your destiny matches are now unlocked.');
+                window.location.href = '/dashboard';
+            } else {
+                alert('Verification Failed.');
+            }
+        } catch (err) {
+            console.error(err);
+            alert('Network Error during payment verification.');
+        }
+    }
+</script>
+</body>
+</html>
